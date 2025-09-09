@@ -3,7 +3,7 @@
 #include <cuda_runtime.h>
 #include <stdio.h>
 
-#include "cuda_utils.cuh"
+#include "../include/cuda_utils.cuh"
 
 /*
 This kernel implements an online softmax operation on a matrix of size (M, N).

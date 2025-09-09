@@ -1,94 +1,96 @@
+#include <cstdlib>
 #include <cuda.h>
 #include <cuda_runtime.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "cuda_utils.cuh"
-#include "vectorized_4.cuh"
+#include "include/cuda_utils.cuh"
+#include "include/vectorized_4.cuh"
+
 
 /*
-Helper function to generate a clamped random number sampled from a
-normal distribution with mean 0 and std 1
-*/
-float random_normal_clamped(float min, float max) {
-    float u1 = (float)rand() / RAND_MAX;
-    float u2 = (float)rand() / RAND_MAX;
-    float num = sqrtf(-2.0f * logf(u1)) * cosf(2.0f * M_PI * u2);
-    if (num < min)
-        return min;
-    if (num > max)
-        return max;
-    return num;
-}
+ * Helper function to generate a clamped reandom number smapled from
+ * a normal distribution with mean 0 and std deviation 1.
+ */
 
-/*
-Benchmarks a kernel for different sizes
-*/
-void benchmark_kernel_for_sizes(int minN, int maxN) {
-    FILE *exec_time_file = fopen("benchmarks/exec_time_ms_cuda.txt", "w");
+ float random_normal_clamped(float min, float max) {
+     float u1 = (float) rand() / RAND_MAX;
+     float u2 = (float) rand() / RAND_MAX;
+     float num = sqrt(-2.0 * log(u1)) * cos(2.0 * M_PI * u2);
+     if (num < min)
+         return min;
+     if (num > max)
+         return max;
+     return num;
+ }
 
-    if (exec_time_file == NULL) {
-        perror("Error opening the file for GFLOPS.\n");
-    }
+ /*
+  * Benchmark kernel for different sizes
+  */
 
-    for (int N = minN; N < maxN; N *= 2) {
-        int M = 1024;  // matrix size (M, N)
+  void benchmark_kernel_for_different_sizes(int minN, int maxN) {
+      FILE *exec_time_file = fopen("benchmarks/exec_time_ms_cuda.txt", "w");
 
-        printf("------------ Running CUDA softmax benchmark for MxN = (%d, %d) -------------\n", M, N);
+      if (exec_time_file == NULL) {
+          perror("[Error] opening the file for GFLOPS.\n");
+      }
 
-        int matsize = M * N;
-        int totalsize = matsize * sizeof(float);
+      for (int N = minN; N < maxN; N *= 2) {
+          int M = 1024;         // matrix size : (M, N)
 
-        // allocate and initialize host matrix
-        float *mat = (float *)malloc(totalsize);
-        float *res = (float *)malloc(totalsize);
-        for (int i = 0; i < matsize; i++) {
-            mat[i] = random_normal_clamped(-10, 10);
-        }
+          printf("------------- Running CUDA softmax benchmark for MxN = (%d, %d) -------------\n", M, N);
 
-        float *matd, *resd;
+          int matsize = M * N;
+          int totalsize = matsize * sizeof(float);
 
-        cudaEvent_t start, stop;
-        CUDA_CHECK(cudaEventCreate(&start));
-        CUDA_CHECK(cudaEventCreate(&stop));
-        float ms = 0.0f;
+          // allocate and initialize host matrix
+          float *mat = (float *) malloc(totalsize);
+          float *res = (float *) malloc(totalsize);
+          for (int i = 0; i < matsize; i++) {
+              mat[i] = random_normal_clamped(-10, 10);
+          }
 
-        cudaEventRecord(start);
-        CUDA_CHECK(cudaMalloc(&matd, totalsize));
-        CUDA_CHECK(cudaMalloc(&resd, totalsize));
-        cudaEventRecord(stop);
-        cudaEventSynchronize(stop);
-        cudaEventElapsedTime(&ms, start, stop);
-        printf(">> GPU allocation time: %f ms\n", ms);
+          float *matd, *resd;
 
-        cudaEventRecord(start);
-        CUDA_CHECK(cudaMemcpy(matd, mat, totalsize, cudaMemcpyHostToDevice));
-        cudaEventRecord(stop);
-        cudaEventSynchronize(stop);
-        cudaEventElapsedTime(&ms, start, stop);
-        printf(">> Host to device transfer time: %f ms\n", ms);
+          cudaEvent_t start, end;
+          CUDA_CHECK(cudaEventCreate(&start));
+          CUDA_CHECK(cudaEventCreate(&end));
+          float ms = 0.0f;
 
-        // run softmax kernel
-        ms = run_kernel_4(matd, resd, M, N);
+          cudaEventRecord(start);
+          CUDA_CHECK(cudaMalloc(&matd, totalsize));
+          CUDA_CHECK(cudaMalloc(&resd, totalsize));
+          cudaEventRecord(end);
+          cudaEventElapsedTime(&ms, start, end);
+          printf(">> GPU allocation time: %f ms\n", ms);
 
-        fprintf(exec_time_file, "%d %f\n", M, ms);
+          cudaEventRecord(start);
+          CUDA_CHECK(cudaMemcpy(matd, mat, totalsize, cudaMemcpyHostToDevice));
+          cudaEventRecord(end);
+          cudaEventElapsedTime(&ms, start, end);
+          printf(">> Host to device transfer time: %f ms\n", ms);
 
-        cudaEventRecord(start);
-        CUDA_CHECK(cudaMemcpy(res, resd, totalsize, cudaMemcpyDeviceToHost));
-        cudaEventRecord(stop);
-        cudaEventSynchronize(stop);
-        cudaEventElapsedTime(&ms, start, stop);
-        printf(">> Device to host transfer time: %f ms\n", ms);
 
-        free(mat);
-        free(res);
-        cudaFree(matd);
-        cudaFree(resd);
-    }
+          // run softmax kernel
+          ms = run_kernel_4(matd, resd, M, N);
 
-    fclose(exec_time_file);
-}
+          fprintf(exec_time_file, "%d %f\n", M, ms);
 
-int main() {
-    benchmark_kernel_for_sizes(2048, 262144);
-}
+          cudaEventRecord(start);
+          CUDA_CHECK(cudaMemcpy(res, resd, totalsize, cudaMemcpyDeviceToHost));
+          cudaEventRecord(end);
+          cudaEventElapsedTime(&ms, start, end);
+          printf(">> Device to host transfer time: %f ms\n", ms);
+
+          free(mat);
+          free(res);
+          cudaFree(matd);
+          cudaFree(resd);
+      }
+
+      fclose(exec_time_file);
+  }
+
+  int main() {
+      benchmark_kernel_for_different_sizes(2048, 262144);
+  }

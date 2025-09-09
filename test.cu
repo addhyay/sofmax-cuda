@@ -2,13 +2,13 @@
 #include <cuda_runtime.h>
 #include <stdio.h>
 
-#include "blocktiling_5.cuh"
-#include "cuda_utils.cuh"
-#include "naive_0.cuh"
-#include "online_1.cuh"
-#include "sharedmem_2.cuh"
-#include "shfl_3.cuh"
-#include "vectorized_4.cuh"
+// #include "include/blocktiling_5.cuh"
+#include "include/cuda_utils.cuh"
+// #include "include/naive_0.cuh"
+// #include "include/online_1.cuh"
+// #include "include/sharedmem_2.cuh"
+// #include "include/shfl_3.cuh"
+#include "include/vectorized_4.cuh"
 
 /*
 Helper function to generate a clamped random number sampled from a
